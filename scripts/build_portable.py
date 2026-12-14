@@ -62,6 +62,9 @@ def build_portable(version: str, out_dir: Path, with_wheels: bool = False) -> li
                     dst.chmod(0o755)
                 except OSError:
                     pass
+            elif fname.endswith(".bat"):
+                raw = dst.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                dst.write_bytes(raw)
 
     # Copy app/__init__.py, app/backend, app/static (prebuilt frontend!)
     app_dst = stage_dir / "app"
@@ -78,6 +81,10 @@ def build_portable(version: str, out_dir: Path, with_wheels: bool = False) -> li
         d = stage_dir / "data" / sub
         d.mkdir(parents=True, exist_ok=True)
         (d / ".gitkeep").write_text("", encoding="utf-8")
+
+    logs_dir = stage_dir / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    (logs_dir / ".gitkeep").write_text("", encoding="utf-8")
 
     artifacts: list[Path] = []
 

@@ -117,6 +117,7 @@ python scripts/build_portable.py --version 1.0.0
 ---
 
 ## Troubleshooting
+- **Startup logs & errors (`./logs/`):** Every run of `run.bat` or `run.sh` writes full startup diagnostics, dependency installation output, and server errors to `logs/run_YYYYMMDD_HHMMSS.log` as well as `logs/latest.log`. On Windows, if startup fails, `run.bat` pauses and prints the last 25 lines of the log automatically.
 - **Port 8080 already in use:** Set `PORT=8090` in `.env` or environment before running `run.sh` / `run.bat` / `docker compose up`.
 - **Docker cannot reach host Ollama:** Use `http://host.docker.internal:11434` as the Ollama Base URL in Admin Panel → Providers, and ensure Ollama listens on `0.0.0.0:11434` (`OLLAMA_HOST=0.0.0.0`).
 - **Locked out after changing password or forgot password:** Delete `./data/db/hamtachat.db` (if fresh) or reset password via another Admin account.

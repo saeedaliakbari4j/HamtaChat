@@ -31,6 +31,9 @@ data/knowledge-packs/*
 data/backups/*
 !data/backups/.gitkeep
 
+logs/*.log
+!logs/.gitkeep
+
 .env
 *.db
 *.sqlite
