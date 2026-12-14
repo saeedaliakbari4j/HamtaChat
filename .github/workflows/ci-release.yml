@@ -1,0 +1,78 @@
+name: CI & Portable Release
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint with Ruff
+        run: ruff check app tests scripts
+
+      - name: Run Backend Test Suite
+        run: pytest tests --ignore=tests/e2e -v
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Build Offline React PWA Frontend
+        run: |
+          cd app/frontend
+          npm ci
+          npm run build
+
+      - name: Build Portable Bundles & Offline Wheelhouse
+        env:
+          REL_VERSION: "1.0.${{ github.run_number }}"
+        run: |
+          python scripts/build_portable.py --version "$REL_VERSION" --with-wheels
+          ls -lh dist/
+
+      - name: Publish GitHub Release with Portable Bundles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REL_TAG: "v1.0.${{ github.run_number }}"
+        run: |
+          cat << EOF > release_notes.md
+          ## HamtaChat Portable Release (${REL_TAG})
+
+          ### English
+          - **100% Offline & Portable**: Zero external CDNs; includes prebuilt React PWA (`Vazirmatn`, `JetBrains Mono`, `KaTeX`, `Mermaid`, `highlight.js`).
+          - **Portable Bundle**: Download `HamtaChat-portable-v*.zip` or `.tar.gz`, extract, and run `./run.sh` (Linux/macOS) or `run.bat` (Windows).
+          - **Air-Gapped Python Wheelhouse**: Also download `HamtaChat-offline-wheels-v*.tar.gz` and extract `wheelhouse/` next to `run.sh` for completely offline dependency installation.
+
+          ### فارسی
+          - **نسخه کاملاً آفلاین و پورتابل**: بدون هیچ وابستگی به اینترنت؛ شامل رابط وب بیلدشده و فونت محلی `Vazirmatn`.
+          - **اجرای تک‌کلیک**: فایل `HamtaChat-portable-v*.zip` را دانلود و استخراج کنید و `run.sh` یا `run.bat` را اجرا نمایید.
+          - **نصب در شبکه ایزوله**: فایل `HamtaChat-offline-wheels-v*.tar.gz` را کنار اسکریپت اجرا قرار دهید.
+          EOF
+          gh release create "$REL_TAG" \
+            dist/HamtaChat-portable-*.zip \
+            dist/HamtaChat-portable-*.tar.gz \
+            dist/HamtaChat-offline-wheels-*.tar.gz \
+            --title "HamtaChat ${REL_TAG} (Portable Offline Release)" \
+            --notes-file release_notes.md

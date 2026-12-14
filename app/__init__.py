@@ -1,0 +1,1 @@
+"""HamtaChat application package."""

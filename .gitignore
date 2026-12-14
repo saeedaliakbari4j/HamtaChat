@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+app/frontend/node_modules/
+app/static/*
+!app/static/.gitkeep
+
+# Local runtime data & secrets (keep directory placeholders)
+data/db/*
+!data/db/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+data/vectors/*
+!data/vectors/.gitkeep
+data/models-config/*
+!data/models-config/.gitkeep
+data/logs/*
+!data/logs/.gitkeep
+data/knowledge-packs/*
+!data/knowledge-packs/.gitkeep
+data/backups/*
+!data/backups/.gitkeep
+
+.env
+*.db
+*.sqlite
+*.log
+*.zip
+*.tar.gz
+wheelhouse/

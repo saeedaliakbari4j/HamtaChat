@@ -1,0 +1,31 @@
+services:
+  hamtachat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hamtachat
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATA_DIR=/app/data
+      - HOST=0.0.0.0
+      - PORT=8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Optional local Ollama container: docker compose --profile ollama up -d
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hamtachat-ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./data/models-config/ollama:/root/.ollama
