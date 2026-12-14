@@ -173,9 +173,20 @@ def _install_linux_portable_runtime(stage_dir: Path) -> None:
         runtime_dir = stage_dir / "runtime"
         shutil.copytree(src_runtime, runtime_dir, symlinks=True)
 
+        for marker in runtime_dir.rglob("EXTERNALLY-MANAGED"):
+            marker.unlink(missing_ok=True)
         py_exe = runtime_dir / "bin" / "python3"
         subprocess.run(
-            [uv_bin, "pip", "install", "--python", str(py_exe), "-r", str(ROOT / "requirements.txt")],
+            [
+                uv_bin,
+                "pip",
+                "install",
+                "--break-system-packages",
+                "--python",
+                str(py_exe),
+                "-r",
+                str(ROOT / "requirements.txt"),
+            ],
             check=True,
         )
         _strip_pycache(runtime_dir)
