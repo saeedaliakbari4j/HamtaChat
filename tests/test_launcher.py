@@ -45,9 +45,12 @@ def test_launcher_scripts_line_endings_and_portable_archive(tmp_path: Path):
 
 def test_launch_py_writes_error_log_on_bad_port(tmp_path: Path):
     log_file = tmp_path / "err_test.log"
+    env = os.environ.copy()
+    env["DATA_DIR"] = str(tmp_path / "data")
     proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "launch.py"), "--log-file", str(log_file), "--port", "99999"],
+        [sys.executable, str(ROOT / "scripts" / "launch.py"), "--log-file", str(log_file), "--port", "invalid_port"],
         cwd=str(ROOT),
+        env=env,
         capture_output=True,
         text=True,
         timeout=15,
