@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import traceback
@@ -49,6 +48,11 @@ def main() -> int:
 
     mode = "a" if log_path.exists() else "w"
     with log_path.open(mode, encoding="utf-8", errors="replace") as lf:
+        latest_f = (
+            latest_path.open("w", encoding="utf-8", errors="replace")
+            if log_path != latest_path
+            else None
+        )
 
         def emit(msg: str) -> None:
             line = msg if msg.endswith("\n") else msg + "\n"
@@ -56,6 +60,9 @@ def main() -> int:
             sys.stdout.flush()
             lf.write(line)
             lf.flush()
+            if latest_f is not None:
+                latest_f.write(line)
+                latest_f.flush()
 
         emit("=" * 68)
         emit(f"[HamtaChat] Launch timestamp : {datetime.now().isoformat(timespec='seconds')}")
@@ -102,11 +109,8 @@ def main() -> int:
             emit(traceback.format_exc())
             return 1
         finally:
-            try:
-                if log_path != latest_path:
-                    shutil.copy2(log_path, latest_path)
-            except OSError:
-                pass
+            if latest_f is not None:
+                latest_f.close()
 
 
 if __name__ == "__main__":

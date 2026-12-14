@@ -41,3 +41,4 @@ logs/*.log
 *.zip
 *.tar.gz
 wheelhouse/
+build_cache/

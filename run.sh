@@ -20,6 +20,15 @@ if [ ! -f ".env" ] && [ -f ".env.example" ]; then
   echo "[HamtaChat] Created .env from .env.example"
 fi
 
+# 1) True zero-install portable mode (bundled relocatable Python runtime in ./runtime)
+if [ -x "runtime/bin/python3" ]; then
+  echo "[HamtaChat] Using bundled portable Python runtime (100% offline, zero-install)."
+  export PYTHONNOUSERSITE=1
+  ./runtime/bin/python3 scripts/launch.py --log-file "$LOG_FILE"
+  exit $?
+fi
+
+# 2) Developer / raw-repo fallback (.venv or offline ./wheelhouse)
 PYTHON_BIN="${PYTHON_BIN:-}"
 if [ -z "$PYTHON_BIN" ]; then
   if command -v python3 >/dev/null 2>&1; then
@@ -27,7 +36,7 @@ if [ -z "$PYTHON_BIN" ]; then
   elif command -v python >/dev/null 2>&1; then
     PYTHON_BIN="python"
   else
-    echo "[HamtaChat] ERROR: Python 3.11+ is required." >&2
+    echo "[HamtaChat] ERROR: Python 3.11+ is required (or download HamtaChat-linux-portable-*.tar.gz)." >&2
     exit 1
   fi
 fi

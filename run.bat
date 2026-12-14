@@ -25,8 +25,20 @@ if not exist ".env" (
   )
 )
 
+rem 1) True zero-install portable mode (self-contained Python + site-packages in .\runtime)
+if exist "runtime\python.exe" goto :run_embedded
+
+rem 2) Developer / raw-repo fallback (.venv or offline .\wheelhouse)
 if not exist ".venv\Scripts\python.exe" goto :create_venv
 goto :check_deps
+
+:run_embedded
+echo [HamtaChat] Using bundled portable Python runtime (100%% offline, zero-install).
+echo [HamtaChat] Using bundled portable Python runtime (runtime\python.exe). >> "%LOG_FILE%"
+set "PYTHONNOUSERSITE=1"
+"runtime\python.exe" scripts\launch.py --log-file "%LOG_FILE%"
+if errorlevel 1 goto :fail
+goto :clean_exit
 
 :create_venv
 echo [HamtaChat] Finding Python 3.11+ interpreter...
@@ -47,8 +59,9 @@ if "%PY_CMD%"=="" (
   if not errorlevel 1 set "PY_CMD=python"
 )
 if "%PY_CMD%"=="" (
-  echo [HamtaChat] ERROR: Python 3.11 or 3.12 was not found in PATH.
-  echo [HamtaChat] ERROR: Python 3.11 or 3.12 was not found in PATH. >> "%LOG_FILE%"
+  echo [HamtaChat] ERROR: Bundled runtime\python.exe is missing and Python 3.11+ was not found.
+  echo [HamtaChat] Download HamtaChat-windows-portable-v*.zip from GitHub Releases for zero-install execution.
+  echo [HamtaChat] ERROR: No Python 3.11+ found and runtime\python.exe missing. >> "%LOG_FILE%"
   goto :fail
 )
 
@@ -74,7 +87,9 @@ if exist "wheelhouse" (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt >> "%LOG_FILE%" 2>&1
 )
 if errorlevel 1 (
-  echo [HamtaChat] ERROR: Dependency installation failed.
+  echo [HamtaChat] ERROR: Dependency installation failed (no internet and no .\runtime or .\wheelhouse).
+  echo [HamtaChat] Tip: Use HamtaChat-windows-portable-v*.zip from GitHub Releases (includes Python + all packages).
+  echo [HamtaChat] ERROR: pip install failed. >> "%LOG_FILE%"
   goto :fail
 )
 
@@ -100,6 +115,7 @@ if not exist "app\static\index.html" (
 ".venv\Scripts\python.exe" scripts\launch.py --log-file "%LOG_FILE%"
 if errorlevel 1 goto :fail
 
+:clean_exit
 copy /y "%LOG_FILE%" "%LATEST_LOG%" >nul 2>&1
 echo [HamtaChat] Server stopped cleanly. Log saved to %LOG_FILE%
 if not "%HAMTACHAT_NO_PAUSE%"=="1" pause

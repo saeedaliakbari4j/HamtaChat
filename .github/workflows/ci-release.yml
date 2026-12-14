@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build-test-release:
+  test-and-frontend:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -45,34 +45,155 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build Portable Bundles & Offline Wheelhouse
+      - name: Upload built frontend static bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-static
+          path: app/static
+
+  build-windows-portable:
+    needs: test-and-frontend
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built frontend static bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-static
+          path: app/static
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Build Zero-Install Windows Portable Zip
         env:
           REL_VERSION: "1.0.${{ github.run_number }}"
         run: |
-          python scripts/build_portable.py --version "$REL_VERSION" --with-wheels
+          python scripts/build_portable.py --version $env:REL_VERSION --bundle-windows-runtime
+          Get-ChildItem dist
+
+      - name: Smoke-test extracted Windows portable bundle
+        env:
+          REL_VERSION: "1.0.${{ github.run_number }}"
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "hc_win_smoke"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          Expand-Archive -Path "dist\HamtaChat-windows-portable-v$($env:REL_VERSION).zip" -DestinationPath $stage
+          $appDir = Join-Path $stage "HamtaChat-windows-portable-v$($env:REL_VERSION)"
+          Push-Location $appDir
+          $env:PYTHONNOUSERSITE = "1"
+          .\runtime\python.exe -c "import app.backend.main; print('WIN_PORTABLE_IMPORT_OK')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:HAMTACHAT_NO_PAUSE = "1"
+          $env:HOST = "127.0.0.1"
+          $env:PORT = "18095"
+          $proc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c run.bat" -PassThru -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            try {
+              $r = Invoke-WebRequest -Uri "http://127.0.0.1:18095/health" -UseBasicParsing -TimeoutSec 2
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch {}
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          Pop-Location
+          if (-not $ok) {
+            Get-Content (Join-Path $appDir "logs\latest.log") -ErrorAction SilentlyContinue
+            throw "Windows portable smoke test failed"
+          }
+
+      - name: Upload Windows portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: dist/HamtaChat-windows-portable-*.zip
+
+  build-linux-portable:
+    needs: test-and-frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built frontend static bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-static
+          path: app/static
+
+      - name: Set up Python 3.11 & uv
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        run: pip install --no-cache-dir uv
+
+      - name: Build Zero-Install Linux Portable Tarball
+        env:
+          REL_VERSION: "1.0.${{ github.run_number }}"
+        run: |
+          python scripts/build_portable.py --version "$REL_VERSION" --bundle-linux-runtime
           ls -lh dist/
 
-      - name: Publish GitHub Release with Portable Bundles
+      - name: Smoke-test extracted Linux portable bundle
+        env:
+          REL_VERSION: "1.0.${{ github.run_number }}"
+        run: |
+          mkdir -p /tmp/hc_linux_smoke
+          tar -xzf "dist/HamtaChat-linux-portable-v${REL_VERSION}.tar.gz" -C /tmp/hc_linux_smoke
+          cd "/tmp/hc_linux_smoke/HamtaChat-linux-portable-v${REL_VERSION}"
+          PYTHONNOUSERSITE=1 ./runtime/bin/python3 -c "import app.backend.main; print('LINUX_PORTABLE_IMPORT_OK')"
+
+      - name: Upload Linux portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-portable
+          path: dist/HamtaChat-linux-portable-*.tar.gz
+
+  release:
+    needs: [build-windows-portable, build-linux-portable]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows portable bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-portable
+          path: dist
+
+      - name: Download Linux portable bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-portable
+          path: dist
+
+      - name: Publish GitHub Release with Zero-Install Portable Bundles
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REL_TAG: "v1.0.${{ github.run_number }}"
         run: |
+          ls -lh dist/
           cat << EOF > release_notes.md
-          ## HamtaChat Portable Release (${REL_TAG})
+          ## HamtaChat Zero-Install Portable Release (${REL_TAG})
 
-          ### English
-          - **100% Offline & Portable**: Zero external CDNs; includes prebuilt React PWA (`Vazirmatn`, `JetBrains Mono`, `KaTeX`, `Mermaid`, `highlight.js`).
-          - **Portable Bundle**: Download `HamtaChat-portable-v*.zip` or `.tar.gz`, extract, and run `./run.sh` (Linux/macOS) or `run.bat` (Windows).
-          - **Air-Gapped Python Wheelhouse**: Also download `HamtaChat-offline-wheels-v*.tar.gz` and extract `wheelhouse/` next to `run.sh` for completely offline dependency installation.
+          ### English (No Python, No Node.js, No Docker, No Internet Required!)
+          - **Windows (`HamtaChat-windows-portable-*.zip`)**: Includes embedded Python 3.11 + all pre-installed packages + pre-built offline React PWA. Simply extract and double-click `run.bat`!
+          - **Linux x86_64 (`HamtaChat-linux-portable-*.tar.gz`)**: Includes relocatable Python 3.11 + all pre-installed packages + pre-built offline React PWA. Extract and run `./run.sh`!
+          - **Logs & Troubleshooting**: Every execution logs full output/errors to `logs/latest.log`.
 
-          ### فارسی
-          - **نسخه کاملاً آفلاین و پورتابل**: بدون هیچ وابستگی به اینترنت؛ شامل رابط وب بیلدشده و فونت محلی `Vazirmatn`.
-          - **اجرای تک‌کلیک**: فایل `HamtaChat-portable-v*.zip` را دانلود و استخراج کنید و `run.sh` یا `run.bat` را اجرا نمایید.
-          - **نصب در شبکه ایزوله**: فایل `HamtaChat-offline-wheels-v*.tar.gz` را کنار اسکریپت اجرا قرار دهید.
+          ### فارسی (بدون نیاز به نصب پایتون، Node.js، Docker یا اینترنت!)
+          - **نسخه ویندوز (`HamtaChat-windows-portable-*.zip`)**: شامل پایتون ۳.۱۱ داخلی، تمام پکیج‌های از پیش نصب‌شده و رابط وب آفلاین بیلدشده. فقط فایل را Extract کنید و روی `run.bat` دابل‌کلیک کنید!
+          - **نسخه لینوکس (`HamtaChat-linux-portable-*.tar.gz`)**: شامل پایتون مستقل، تمام پکیج‌ها و رابط وب آماده؛ کافی است استخراج کرده و `./run.sh` را اجرا کنید.
+          - **لاگ اجرا**: تمام خروجی‌ها و خطاهای احتمالی در پوشه `logs/latest.log` ذخیره می‌شوند.
           EOF
           gh release create "$REL_TAG" \
-            dist/HamtaChat-portable-*.zip \
-            dist/HamtaChat-portable-*.tar.gz \
-            dist/HamtaChat-offline-wheels-*.tar.gz \
-            --title "HamtaChat ${REL_TAG} (Portable Offline Release)" \
+            dist/HamtaChat-windows-portable-*.zip \
+            dist/HamtaChat-linux-portable-*.tar.gz \
+            --title "HamtaChat ${REL_TAG} (Zero-Install Portable Release)" \
             --notes-file release_notes.md

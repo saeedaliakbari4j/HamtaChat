@@ -40,16 +40,13 @@ All persistent state lives inside a single `./data` directory so the entire plat
 
 ## Quick Start
 
-### Option 1: Portable Bundle (No Docker, No Node.js Required)
-Download the latest `HamtaChat-portable-v*.zip` from **GitHub Releases**, extract it, and run:
-- **Linux / macOS:**
+### Option 1: Zero-Install Portable Bundle (No Python, No Docker, No Node.js, No Internet Required)
+Download the self-contained archive for your OS from **GitHub Releases**:
+- **Windows:** Download `HamtaChat-windows-portable-v*.zip`, extract it, and double-click `run.bat` (bundles embedded Python 3.11 + all packages + prebuilt UI).
+- **Linux x86_64:** Download `HamtaChat-linux-portable-v*.tar.gz`, extract it, and run:
   ```bash
   chmod +x run.sh
   ./run.sh
-  ```
-- **Windows:**
-  ```bat
-  run.bat
   ```
 Then open `http://localhost:8080` in your browser (or from any phone/tablet on your LAN via `http://<SERVER-IP>:8080`).
 
