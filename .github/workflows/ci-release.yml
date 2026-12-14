@@ -179,8 +179,8 @@ jobs:
           REL_TAG: "v1.0.${{ github.run_number }}"
         run: |
           ls -lh dist/
-          cat << EOF > release_notes.md
-          ## HamtaChat Zero-Install Portable Release (${REL_TAG})
+          cat << 'EOF' > release_notes.md
+          ## HamtaChat Zero-Install Portable Release (__REL_TAG__)
 
           ### English (No Python, No Node.js, No Docker, No Internet Required!)
           - **Windows (`HamtaChat-windows-portable-*.zip`)**: Includes embedded Python 3.11 + all pre-installed packages + pre-built offline React PWA. Simply extract and double-click `run.bat`!
@@ -192,8 +192,11 @@ jobs:
           - **نسخه لینوکس (`HamtaChat-linux-portable-*.tar.gz`)**: شامل پایتون مستقل، تمام پکیج‌ها و رابط وب آماده؛ کافی است استخراج کرده و `./run.sh` را اجرا کنید.
           - **لاگ اجرا**: تمام خروجی‌ها و خطاهای احتمالی در پوشه `logs/latest.log` ذخیره می‌شوند.
           EOF
+          sed -i "s/__REL_TAG__/${REL_TAG}/g" release_notes.md
           gh release create "$REL_TAG" \
             dist/HamtaChat-windows-portable-*.zip \
             dist/HamtaChat-linux-portable-*.tar.gz \
+            -R "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
             --title "HamtaChat ${REL_TAG} (Zero-Install Portable Release)" \
             --notes-file release_notes.md
